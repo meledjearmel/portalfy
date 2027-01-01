@@ -482,32 +482,36 @@ captif. Trois volets implémentés :
   `invalid username or password`, pour ne pas révéler l'existence d'un
   compte) : impossible donc d'afficher un message "suspendu" spécifique
   déclenché par RouterOS.
-- **Auto-connexion** sur l'écran paiement réussi + code
-  ([⚡return.blade.php](../resources/views/pages/orders/⚡return.blade.php)) :
-  si un contexte hotspot valide est en session, un formulaire caché
-  (username/password résolus par `App\Actions\ResolveHotspotLoginCredentialsAction`
-  selon `credential_mode`) se soumet automatiquement vers `link-login`, ciblé
-  sur un `<iframe>` caché (`target=`) plutôt qu'une navigation de la page
-  principale ou un `fetch()` — un `fetch()` cross-origin vers une IP privée en
-  HTTP depuis une page HTTPS serait bloqué par le mixed-content des
-  navigateurs, alors qu'une soumission de formulaire classique (même ciblée
-  sur un iframe) ne l'est pas. Le bloc est en `wire:ignore` pour n'être créé
-  qu'une seule fois (jamais re-soumis par un `wire:poll`/événement Reverb
-  suivant). Un bouton "Se connecter au WiFi" permet de resoumettre
-  manuellement (l'issue de la tentative auto, dans l'iframe cross-origin,
-  n'est de toute façon pas observable en JS). Sans contexte hotspot en
-  session (visiteur arrivé hors wifi RapidNet), aucune tentative silencieuse :
-  message "Connecte-toi au wifi {zone.name} puis reviens sur cette page..."
-  à la place.
-  - **Non vérifié en conditions réelles** : le comportement exact des
-    navigateurs sur une soumission de formulaire mixed-content ciblée sur un
-    iframe caché (avertissement bloquant ou non selon le navigateur) n'a pas
-    été testé sur le vrai routeur — à valider par Armel sur site avant de
-    considérer ce point définitivement clos.
+- **Auto-connexion** (composant `<x-hotspot-login-actions>`, partagé par le
+  retour de paiement, "J'ai déjà un code" et le détail d'un accès) : si un
+  contexte hotspot valide est en session, la page entière est redirigée en GET
+  vers `link-login`, avec username/password résolus par
+  `App\Actions\ResolveHotspotLoginCredentialsAction` selon `credential_mode`.
+  Le profil du serveur hotspot doit autoriser `http-pap` (`login-by`). Un
+  bouton "Se connecter au WiFi" permet de relancer la redirection à la main.
+  Le bloc est en `wire:ignore` pour ne jamais être relancé par un
+  `wire:poll`/événement Reverb. Sans contexte hotspot (visiteur arrivé hors
+  wifi), aucune tentative : un message invite à rejoindre le wifi.
+  - Remplace le formulaire caché posté dans un `<iframe>` : le portail est en
+    https et `link-login` en http, les navigateurs bloquaient cette
+    soumission (contenu mixte). Une navigation de premier niveau passe.
+  - **"J'ai déjà un code"** : le visiteur vient de saisir son code, l'écran ne
+    le réaffiche plus et ne propose ni "Copier" ni "Partager". Il voit
+    "Connexion en cours...", ou "Code valide, mais pas encore connecté" hors
+    wifi. Après connexion, RouterOS le renvoie (paramètre `dst`) sur
+    `/connecte` (`pages::hotspot-access.connected`, "Vous êtes connecté !").
+    Un refus du routeur ramène à l'accueil avec le message d'erreur reformulé.
+  - **Contenu mixte** : `trustProxies` déclare les reverse proxies
+    (`bootstrap/app.php`) et https est forcé si `APP_URL` est en https
+    (`AppServiceProvider`), sinon l'appel Livewire partait en http.
+  - **À vérifier sur le vrai routeur** : l'arrivée sur `/connecte`, qui suppose
+    que `alogin.html` redirige vers `dst` (comportement standard MikroTik).
   - Tests : `tests/Feature/Public/HotspotContextCaptureTest.php`,
     `tests/Feature/Public/HotspotLoginErrorBannerTest.php`,
     `tests/Feature/Actions/MapHotspotLoginErrorActionTest.php`,
-    `tests/Feature/Public/HotspotAutoLoginTest.php`.
+    `tests/Feature/Public/HotspotAutoLoginTest.php`,
+    `tests/Feature/Public/HotspotAccessTest.php`,
+    `tests/Feature/Public/HttpsBehindProxyTest.php`.
 
 ### ⬜ 10. Audit
 - [ ] `LogsActivity` + `logOnlyDirty()` sur tous les modèles

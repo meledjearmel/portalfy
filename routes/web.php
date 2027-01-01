@@ -9,6 +9,7 @@ Route::livewire('/forfaits', 'pages::packages.index')->name('packages.index');
 Route::livewire('/forfaits/{package}/commande', 'pages::orders.create')->name('orders.create');
 Route::livewire('/commandes/{order:reference}/retour', 'pages::orders.return')->name('orders.return');
 Route::livewire('/j-ai-un-code', 'pages::hotspot-access.show')->name('hotspot-access.show');
+Route::livewire('/connecte', 'pages::hotspot-access.connected')->name('hotspot-access.connected');
 
 // Contrat webhook réel de l'API GeniusPay (voir GeniusPayWebhookController) :
 // remplace la route "geniuspay/webhook" du SDK, qui vérifie un contrat obsolète.

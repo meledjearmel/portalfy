@@ -4,6 +4,8 @@
     'loginCredentials' => null,
     'shareUrl' => null,
     'zoneName' => null,
+    'successUrl' => null,
+    'showCodeActions' => true,
 ])
 
 {{--
@@ -21,6 +23,10 @@
 
     Sans contexte capturé (visiteur arrivé hors wifi), aucune tentative n'est
     possible : on l'explique à la place plutôt que de deviner une action.
+
+    `successUrl` : page où RouterOS renvoie le visiteur une fois connecté (à la
+    place de sa page d'origine). `showCodeActions` : à désactiver quand le
+    visiteur vient de saisir son code, il n'a pas besoin de le copier.
 --}}
 @php
     $hotspotLoginUrl = null;
@@ -31,7 +37,7 @@
             .http_build_query(array_filter([
                 'username' => $loginCredentials['username'],
                 'password' => $loginCredentials['password'],
-                'dst' => $hotspotContext['link_orig'],
+                'dst' => $successUrl ?? $hotspotContext['link_orig'],
             ]));
     }
 @endphp
@@ -64,29 +70,31 @@
         </flux:button>
     @endif
 
-    <div class="flex gap-3">
-        <flux:button
-            variant="ghost"
-            class="glass-button flex-1"
-            x-on:click="
-                navigator.clipboard.writeText('{{ $code }}');
-                copied = true;
-                setTimeout(() => copied = false, 2000);
-            "
-        >
-            <span x-show="!copied">Copier</span>
-            <span x-show="copied" x-cloak>Copié !</span>
-        </flux:button>
-
-        @if ($shareUrl)
+    @if ($showCodeActions)
+        <div class="flex gap-3">
             <flux:button
                 variant="ghost"
                 class="glass-button flex-1"
-                x-show="navigator.share"
-                x-on:click="navigator.share({ title: 'Accès WiFi', text: 'Mon code WiFi : {{ $code }}', url: '{{ $shareUrl }}' })"
+                x-on:click="
+                    navigator.clipboard.writeText('{{ $code }}');
+                    copied = true;
+                    setTimeout(() => copied = false, 2000);
+                "
             >
-                Partager
+                <span x-show="!copied">Copier</span>
+                <span x-show="copied" x-cloak>Copié !</span>
             </flux:button>
-        @endif
-    </div>
+
+            @if ($shareUrl)
+                <flux:button
+                    variant="ghost"
+                    class="glass-button flex-1"
+                    x-show="navigator.share"
+                    x-on:click="navigator.share({ title: 'Accès WiFi', text: 'Mon code WiFi : {{ $code }}', url: '{{ $shareUrl }}' })"
+                >
+                    Partager
+                </flux:button>
+            @endif
+        </div>
+    @endif
 </div>

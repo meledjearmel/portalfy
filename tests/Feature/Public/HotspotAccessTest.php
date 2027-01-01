@@ -106,14 +106,14 @@ test('a suspended code is rejected with a clear message', function () {
         ->assertHasErrors(['code' => 'Cet accès a été suspendu.']);
 });
 
-test('an active code is accepted and shown to the customer', function () {
+test('an active code is accepted', function () {
     $account = HotspotAccount::factory()->create(['status' => HotspotAccountStatus::Active]);
 
     Livewire::test('pages::hotspot-access.show')
         ->set('code', $account->code)
         ->call('verify')
         ->assertHasNoErrors()
-        ->assertSee($account->code);
+        ->assertSet('account.id', $account->id);
 });
 
 test('a code typed in lowercase is still accepted', function () {
@@ -126,7 +126,7 @@ test('a code typed in lowercase is still accepted', function () {
         ->set('code', 'abc123')
         ->call('verify')
         ->assertHasNoErrors()
-        ->assertSee($account->code);
+        ->assertSet('account.id', $account->id);
 });
 
 test('a code shared via link is pre-filled and verified automatically, without retyping it', function () {
@@ -138,7 +138,7 @@ test('a code shared via link is pre-filled and verified automatically, without r
     $response = $this->get(route('hotspot-access.show', ['code' => strtolower($account->code)]));
 
     $response->assertOk();
-    $response->assertSee($account->code);
+    $response->assertSee('Code valide');
 });
 
 test('an invalid code shared via link shows the same error as a manually typed one', function () {
@@ -158,7 +158,15 @@ test('with a hotspot context in session, a verified code redirects to the router
 
     $response->assertOk();
     $response->assertSee('data-hotspot-auto-login', false);
-    $response->assertSee("href=\"http://192.168.20.1/login?username={$account->code}&amp;password={$account->code}\"", false);
+    $response->assertSee("href=\"http://192.168.20.1/login?username={$account->code}&amp;password={$account->code}&amp;dst=".urlencode(route('hotspot-access.connected')).'"', false);
+    $response->assertSee('Connexion en cours...');
+    $response->assertDontSee('Copier');
+});
+
+test('the router sends the visitor to a page confirming the connection', function () {
+    $this->get(route('hotspot-access.connected'))
+        ->assertOk()
+        ->assertSee('Vous êtes connecté !');
 });
 
 test('without a hotspot context in session, a verified code shows a manual message instead of a connect form', function () {
@@ -168,6 +176,8 @@ test('without a hotspot context in session, a verified code shows a manual messa
 
     $response->assertOk();
     $response->assertDontSee('data-hotspot-auto-login', false);
+    $response->assertSee('Code valide, mais pas encore connecté');
+    $response->assertDontSee('Copier');
     $response->assertSee('Connecte-toi au wifi');
 });
 

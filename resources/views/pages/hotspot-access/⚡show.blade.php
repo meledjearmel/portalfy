@@ -5,6 +5,7 @@ use App\Actions\CheckCodeOnRouterAction;
 use App\Actions\ResolveHotspotLoginCredentialsAction;
 use App\Enums\HotspotAccountStatus;
 use App\Models\HotspotAccount;
+use App\Models\WifiZoneSetting;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -84,6 +85,7 @@ new #[Layout('layouts.public')] #[Title("J'ai déjà un code")] class extends Co
         ResolveHotspotLoginCredentialsAction $resolveHotspotLoginCredentials,
     ): array {
         return [
+            'zoneName' => WifiZoneSetting::current()->name,
             'hotspotContext' => $hotspotContextAction->current(),
             'loginCredentials' => $this->account
                 ? $resolveHotspotLoginCredentials->handle($this->account)
@@ -101,10 +103,15 @@ new #[Layout('layouts.public')] #[Title("J'ai déjà un code")] class extends Co
 
     @if ($account)
         <div class="glass-card flex w-full flex-col items-center gap-3 p-8 text-center">
-            <flux:text class="glass-text text-sm opacity-80">Votre code</flux:text>
-            <flux:heading size="xl" class="glass-text text-3xl font-extrabold tracking-widest">
-                {{ $account->code }}
-            </flux:heading>
+            @if ($hotspotContext)
+                <flux:icon name="arrow-path" class="glass-text size-10 animate-spin" />
+                <flux:heading size="xl" class="glass-text text-2xl font-extrabold">Connexion en cours...</flux:heading>
+            @else
+                <flux:icon name="wifi" class="glass-text size-10" />
+                <flux:heading size="xl" class="glass-text text-2xl font-extrabold">
+                    Code valide, mais pas encore connecté
+                </flux:heading>
+            @endif
 
             @if ($account->expires_at)
                 <flux:text class="glass-text text-sm opacity-80">
@@ -117,7 +124,9 @@ new #[Layout('layouts.public')] #[Title("J'ai déjà un code")] class extends Co
                     :code="$account->code"
                     :hotspot-context="$hotspotContext"
                     :login-credentials="$loginCredentials"
-                    :share-url="route('hotspot-access.show', ['code' => $account->code])"
+                    :zone-name="$zoneName"
+                    :success-url="route('hotspot-access.connected')"
+                    :show-code-actions="false"
                 />
             </div>
         </div>

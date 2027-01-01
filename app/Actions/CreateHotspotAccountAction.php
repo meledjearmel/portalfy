@@ -153,16 +153,43 @@ class CreateHotspotAccountAction
 
         $name = "portalfy-{$maxSpeedMbps}M";
 
-        $exists = collect(MikroTik::hotspot()->getProfiles())
-            ->contains(fn (array $profile) => ($profile['name'] ?? null) === $name);
+        $existingProfile = collect(MikroTik::hotspot()->getProfiles())
+            ->first(fn (array $profile) => ($profile['name'] ?? null) === $name);
 
-        if (! $exists) {
-            MikroTik::hotspot()->createProfile([
+        if ($existingProfile) {
+            $this->refreshLogoutScript($existingProfile);
+        } else {
+            $profile = [
                 'name' => $name,
                 'rate-limit' => "{$maxSpeedMbps}M/{$maxSpeedMbps}M",
-            ]);
+            ];
+
+            if (filled(config('hotspot.on_logout_script'))) {
+                $profile['on-logout'] = config('hotspot.on_logout_script');
+            }
+
+            MikroTik::hotspot()->createProfile($profile);
         }
 
         return $this->ensuredProfiles[$maxSpeedMbps] = $name;
+    }
+
+    /**
+     * Un profil créé avant l'ajout du script, ou avec une ancienne version,
+     * est corrigé au passage. Le profil reste utilisable sans ce script : un
+     * échec est seulement journalisé, il ne doit jamais bloquer une vente.
+     *
+     * @param  array<string, string>  $profile
+     */
+    private function refreshLogoutScript(array $profile): void
+    {
+        try {
+            (new UpdateHotspotProfileLogoutScriptAction)->handle($profile);
+        } catch (\Throwable $e) {
+            Log::warning('RouterOS: script de fin de session non mis à jour sur le profil Hotspot', [
+                'profile' => $profile['name'] ?? null,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

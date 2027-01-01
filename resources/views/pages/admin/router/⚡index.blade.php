@@ -86,6 +86,10 @@ new #[Title("Connexion au routeur")] class extends Component
             $payload['session-timeout'] = $data['profileSessionTimeout'];
         }
 
+        if (filled(config('hotspot.on_logout_script'))) {
+            $payload['on-logout'] = config('hotspot.on_logout_script');
+        }
+
         try {
             MikroTik::hotspot()->createProfile($payload);
         } catch (\Throwable $e) {

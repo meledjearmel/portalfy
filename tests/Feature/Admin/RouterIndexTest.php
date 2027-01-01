@@ -216,6 +216,29 @@ test('an admin can create a hotspot profile', function () {
     $fake->assertQueried('/ip/hotspot/user/profile/add');
 });
 
+test('a hotspot profile created by an admin carries the configured logout script only when there is one', function (string $script, array $expectedScript) {
+    config(['hotspot.on_logout_script' => $script]);
+
+    $hotspot = Mockery::mock(HotspotManager::class);
+    $hotspot->shouldReceive('createProfile')->once()->with([
+        'name' => 'portalfy-10M',
+        'shared-users' => '1',
+        ...$expectedScript,
+    ]);
+    MikroTik::shouldReceive('hotspot')->andReturn($hotspot);
+
+    // Aucun routeur enregistré : l'écran n'interroge pas le routeur à l'affichage.
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test('pages::admin.router.index')
+        ->set('profileName', 'portalfy-10M')
+        ->call('createHotspotProfile')
+        ->assertHasNoErrors();
+})->with([
+    'script configuré' => [':log info "fin $user"', ['on-logout' => ':log info "fin $user"']],
+    'script vide' => ['', []],
+]);
+
 test('creating a hotspot profile requires a name', function () {
     fakeReachableRouter();
 
